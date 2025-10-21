@@ -477,41 +477,16 @@ def sort_meta(length, meta, group, group_order=["size"], item_order=None):
     return inds, meta
 
 
-def matrixplot(
-    data,
-    ax=None,
-    col_meta=None,
-    row_meta=None,
-    plot_type="heatmap",
-    col_group=None,
-    row_group=None,
-    col_group_order="size",
-    row_group_order="size",
-    col_item_order=None,
-    row_item_order=None,
-    col_color=None,
-    row_color=None,
-    col_highlight=None,
-    row_highlight=None,
-    col_palette="tab10",
-    row_palette="tab10",
-    col_ticks=True,
-    row_ticks=True,
-    col_tick_pad=None,
-    row_tick_pad=None,
-    col_color_pad=None,
-    row_color_pad=None,
-    border=True,
-    center=0,
-    cmap="RdBu_r",
-    sizes=(5, 10),
-    square=True,
-    gridline_kws=None,
-    spinestyle_kws=None,
-    highlight_kws=None,
-    **kws,
-):
-    r"""
+def matrixplot(data, ax=None, col_meta=None, row_meta=None, plot_type=
+    'heatmap', col_group=None, row_group=None, col_group_order='size',
+    row_group_order='size', col_item_order=None, row_item_order=None,
+    col_color=None, row_color=None, col_highlight=None, row_highlight=None,
+    col_palette='tab10', row_palette='tab10', col_ticks=True, row_ticks=
+    True, col_tick_pad=None, row_tick_pad=None, col_color_pad=None,
+    row_color_pad=None, border=True, center=0, cmap='RdBu_r', sizes=(5, 10),
+    square=True, gridline_kws=None, spinestyle_kws=None, highlight_kws=None,
+    **kws):
+    """
     Sorts and plots a matrix in various ways, and with optional information added to the
     margin of the matrix plot.
 
@@ -589,280 +564,126 @@ def matrixplot(
     divider : AxesLocator
         Divider used to add new axes to the plot
     """
-    # check for the type and dimension of the data
-    _check_data(data)
-
-    # check for the plot type
-    plot_type_opts = ["scattermap", "heatmap"]
-    if plot_type not in plot_type_opts:
-        raise ValueError(f"`plot_type` must be one of {plot_type_opts}")
-
-    # check for the types of the sorting arguments
-    (
-        col_meta,
-        col_group,
-        col_group_order,
-        col_item_order,
-        col_color,
-        col_highlight,
-    ) = _check_sorting_kws(
-        data.shape[0],
-        col_meta,
-        col_group,
-        col_group_order,
-        col_item_order,
-        col_color,
-        col_highlight,
-    )
-
-    (
-        row_meta,
-        row_group,
-        row_group_order,
-        row_item_order,
-        row_color,
-        row_highlight,
-    ) = _check_sorting_kws(
-        data.shape[0],
-        row_meta,
-        row_group,
-        row_group_order,
-        row_item_order,
-        row_color,
-        row_highlight,
-    )
-
-    # check for the types of the plotting arguments
-    col_palette = _check_plotting_kws(col_palette, col_color)
-    row_palette = _check_plotting_kws(row_palette, row_color)
-
-    # sort the data and the metadata according to the sorting method
-    col_inds, col_meta = sort_meta(
-        data.shape[0],
-        col_meta,
-        col_group,
-        group_order=col_group_order,
-        item_order=col_item_order,
-    )
-    row_inds, row_meta = sort_meta(
-        data.shape[0],
-        row_meta,
-        row_group,
-        group_order=row_group_order,
-        item_order=row_item_order,
-    )
-    data = data[np.ix_(row_inds, col_inds)]
-
-    # draw the main heatmap/scattermap
+    # Validate input data
+    data = np.asarray(data)
+    if data.ndim != 2:
+        raise ValueError("Data must be a 2D array")
+    
+    n_rows, n_cols = data.shape
+    
+    # Create axes if not provided
     if ax is None:
-        _, ax = plt.subplots(1, 1, figsize=(10, 10))
-
+        fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+    
+    # Create divider for adding color bars
+    divider = make_axes_locatable(ax)
+    
+    # Process and validate metadata and sorting parameters
+    col_meta, col_group, col_group_order, col_item_order, col_color, col_highlight = _check_sorting_kws(
+        n_cols, col_meta, col_group, col_group_order, col_item_order, col_color, col_highlight
+    )
+    
+    row_meta, row_group, row_group_order, row_item_order, row_color, row_highlight = _check_sorting_kws(
+        n_rows, row_meta, row_group, row_group_order, row_item_order, row_color, row_highlight
+    )
+    
+    # Sort columns and rows
+    col_inds, col_meta = sort_meta(n_cols, col_meta, col_group, col_group_order, col_item_order)
+    row_inds, row_meta = sort_meta(n_rows, row_meta, row_group, row_group_order, row_item_order)
+    
+    # Sort the data according to the indices
+    data_sorted = data[np.ix_(row_inds, col_inds)]
+    
+    # Plot the main matrix
     if plot_type == "heatmap":
         sns.heatmap(
-            data,
-            cmap=cmap,
+            data_sorted,
             ax=ax,
             center=center,
-            cbar=False,
+            cmap=cmap,
+            square=square,
             xticklabels=False,
             yticklabels=False,
-            **kws,
+            cbar=True,
+            **kws
         )
     elif plot_type == "scattermap":
-        scattermap(data, ax=ax, sizes=sizes, **kws)
-
-    # extra features of the graph
-    if square:
-        ax.axis("square")
-    if plot_type == "scattermap":
-        ax_pad = 0.5
+        scattermap(data_sorted, ax=ax, sizes=sizes, **kws)
     else:
-        ax_pad = 0
-    ax.set_ylim(data.shape[0] - ax_pad, 0 - ax_pad)
-    ax.set_xlim(0 - ax_pad, data.shape[1] - ax_pad)
-
-    # make_axes_locatable allows us to create new axes like colormap
-    divider = make_axes_locatable(ax)
-
-    # draw separators
-    # draw top separators
-    draw_separators(
-        ax,
-        ax_type="x",
-        meta=col_meta,
-        group=col_group,
-        plot_type=plot_type,
-        gridline_kws=gridline_kws,
-    )
-    # draw left separators
-    draw_separators(
-        ax,
-        ax_type="y",
-        meta=row_meta,
-        group=row_group,
-        plot_type=plot_type,
-        gridline_kws=gridline_kws,
-    )
-
-    # draw highlighted separators
-    if highlight_kws is None:
-        highlight_kws = dict(color="black", linestyle="-", linewidth=1)
-    # draw top highlights
-    if col_highlight is not None:
-        draw_separators(
-            ax,
-            ax_type="x",
-            meta=col_meta,
-            group=col_highlight,
-            plot_type=plot_type,
-            gridline_kws=highlight_kws,
-        )
-    # draw left highlights
-    if row_highlight is not None:
-        draw_separators(
-            ax,
-            ax_type="y",
-            meta=row_meta,
-            group=row_highlight,
-            plot_type=plot_type,
-            gridline_kws=highlight_kws,
-        )
-
-    # these two variables are used to identify the first axes
-    col_first_ax = True
-    row_first_ax = True
-    # draw colors
-    # draw top colors
+        raise ValueError("plot_type must be 'heatmap' or 'scattermap'")
+    
+    # Set up default padding values
+    if col_tick_pad is None:
+        col_tick_pad = 0.02
+    if row_tick_pad is None:
+        row_tick_pad = 0.02
+    if col_color_pad is None:
+        col_color_pad = 0.01
+    if row_color_pad is None:
+        row_color_pad = 0.01
+    
+    # Add column ticks
+    if col_ticks and len(col_group) > 0:
+        col_tick_ax = divider.append_axes("top", size="5%", pad=col_tick_pad)
+        draw_ticks(col_tick_ax, "x", col_meta, col_group, border, plot_type)
+        _remove_shared_ax(col_tick_ax)
+        _set_spines(col_tick_ax, False, False, False, False)
+    
+    # Add row ticks
+    if row_ticks and len(row_group) > 0:
+        row_tick_ax = divider.append_axes("left", size="5%", pad=row_tick_pad)
+        draw_ticks(row_tick_ax, "y", row_meta, row_group, border, plot_type)
+        _remove_shared_ax(row_tick_ax)
+        _set_spines(row_tick_ax, False, False, False, False)
+    
+    # Add column colors
     if len(col_color) > 0:
-        if col_color_pad is None:
-            col_color_pad = len(col_color) * [0.5]
-        if col_first_ax:
-            col_color_pad[0] = 0
-            col_first_ax = False
-
-        rev_color = list(col_color[::-1])
-        if len(col_palette) > 1:
-            rev_color_palette = list(col_palette[::-1])
-        else:
-            rev_color_palette = list(col_palette * len(col_color))
-
-        for i, sc in enumerate(rev_color):
-            color_ax = divider.append_axes(
-                "top", size="3%", pad=col_color_pad[i], sharex=ax
-            )
-            _remove_shared_ax(color_ax)
-            draw_colors(
-                color_ax,
-                meta=col_meta,
-                divider=divider,
-                ax_type="x",
-                color=rev_color[i],
-                palette=rev_color_palette[i],
-            )
-    # draw left colors
+        col_palette = _check_plotting_kws(col_palette, col_color)
+        for i, color in enumerate(col_color):
+            palette = col_palette[min(i, len(col_palette) - 1)]
+            col_color_ax = divider.append_axes("top", size="5%", pad=col_color_pad)
+            draw_colors(col_color_ax, "x", col_meta, divider, color, palette)
+            _remove_shared_ax(col_color_ax)
+            _set_spines(col_color_ax, False, False, False, False)
+    
+    # Add row colors
     if len(row_color) > 0:
-        if row_color_pad is None:
-            row_color_pad = len(row_color) * [0.5]
-        if row_first_ax:
-            row_color_pad[0] = 0
-            row_first_ax = False
-
-        rev_color = list(row_color[::-1])
-        if len(row_palette) > 1:
-            rev_color_palette = list(row_palette[::-1])
-        else:
-            rev_color_palette = list(row_palette * len(row_color))
-
-        for i, sc in enumerate(rev_color):
-            color_ax = divider.append_axes(
-                "left", size="3%", pad=row_color_pad[i], sharey=ax
-            )
-            _remove_shared_ax(color_ax)
-            draw_colors(
-                color_ax,
-                meta=row_meta,
-                divider=divider,
-                ax_type="y",
-                color=rev_color[i],
-                palette=rev_color_palette[i],
-            )
-
-    # draw ticks
-    # draw top ticks
-    if len(col_group) > 0 and col_ticks:
-        if col_tick_pad is None:
-            col_tick_pad = len(col_group) * [0.8]
-        if col_first_ax:
-            col_tick_pad[0] = 0
-            col_first_ax = False
-        else:
-            col_tick_pad[0] = 0.5
-
-        # Reverse the order of the group class, so the ticks are drawn
-        # in the opposite order
-        rev_group = list(col_group[::-1])
-        for i, sc in enumerate(rev_group):
-
-            # Add a new axis when needed
-            tick_ax = divider.append_axes(
-                "top", size="1%", pad=col_tick_pad[i], sharex=ax
-            )
-            _remove_shared_ax(tick_ax)
-            tick_ax = _set_spines(
-                tick_ax, left=False, right=False, top=True, bottom=False
-            )
-
-            # Draw the ticks for the x axis
-            draw_ticks(
-                tick_ax,
-                ax_type="x",
-                meta=col_meta,
-                group=rev_group[i:],
-                plot_type=plot_type,
-            )
-            ax.xaxis.set_label_position("top")
-    # draw left ticks
-    if len(row_group) > 0 and row_ticks:
-        if row_tick_pad is None:
-            row_tick_pad = len(row_group) * [0.8]
-        if row_first_ax:
-            row_tick_pad[0] = 0
-            row_first_ax = False
-        else:
-            row_tick_pad[0] = 0.5
-
-        # Reverse the order of the group class, so the ticks are drawn
-        # in the opposite order
-        rev_group = list(row_group[::-1])
-        for i, sc in enumerate(rev_group):
-            # Add a new axis when needed
-            tick_ax = divider.append_axes(
-                "left", size="1%", pad=row_tick_pad[i], sharey=ax
-            )
-            _remove_shared_ax(tick_ax)
-            tick_ax = _set_spines(
-                tick_ax, left=True, right=False, top=False, bottom=False
-            )
-
-            # Draw the ticks for the y axis
-            draw_ticks(
-                tick_ax,
-                ax_type="y",
-                meta=row_meta,
-                group=rev_group[i:],
-                plot_type=plot_type,
-            )
-
-    # spines
+        row_palette = _check_plotting_kws(row_palette, row_color)
+        for i, color in enumerate(row_color):
+            palette = row_palette[min(i, len(row_palette) - 1)]
+            row_color_ax = divider.append_axes("left", size="5%", pad=row_color_pad)
+            draw_colors(row_color_ax, "y", row_meta, divider, color, palette)
+            _remove_shared_ax(row_color_ax)
+            _set_spines(row_color_ax, False, False, False, False)
+    
+    # Add separators for groups
+    if len(col_group) > 0:
+        draw_separators(ax, "x", col_meta, col_group, plot_type, gridline_kws)
+    if len(row_group) > 0:
+        draw_separators(ax, "y", row_meta, row_group, plot_type, gridline_kws)
+    
+    # Add highlighted separators
+    if len(col_highlight) > 0:
+        if highlight_kws is None:
+            highlight_kws = dict(color="red", linestyle="-", alpha=1, linewidth=2)
+        draw_separators(ax, "x", col_meta, col_highlight, plot_type, highlight_kws)
+    
+    if len(row_highlight) > 0:
+        if highlight_kws is None:
+            highlight_kws = dict(color="red", linestyle="-", alpha=1, linewidth=2)
+        draw_separators(ax, "y", row_meta, row_highlight, plot_type, highlight_kws)
+    
+    # Set spine style
     if spinestyle_kws is None:
-        spinestyle_kws = dict(linestyle="-", linewidth=1, alpha=0.7)
+        spinestyle_kws = {}
+    
     if border:
+        _set_spines(ax, True, True, True, True)
         for spine in ax.spines.values():
-            spine.set_visible(True)
-            spine.set_linewidth(spinestyle_kws["linewidth"])
-            spine.set_linestyle(spinestyle_kws["linestyle"])
-            spine.set_alpha(spinestyle_kws["alpha"])
-
+            spine.set(**spinestyle_kws)
+    else:
+        _set_spines(ax, False, False, False, False)
+    
     return ax, divider
 
 
